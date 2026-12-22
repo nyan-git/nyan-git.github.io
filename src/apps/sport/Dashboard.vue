@@ -12,15 +12,31 @@ const points = computed(() => {
   const values = recent.value.map(w => w.kg), min = Math.min(...values), span = Math.max(...values) - min || 1
   return values.map((v, i) => `${i / (values.length - 1) * 300},${55 - (v - min) / span * 50}`).join(' ')
 })
+const week = computed(() => Array.from({ length: 7 }, (_, i) => {
+  const d = new Date(monday() + 'T12:00'); d.setDate(d.getDate() + i)
+  const date = d.toLocaleDateString('sv')
+  return { date, day: d.toLocaleDateString('fr', { weekday: 'short' }), number: d.getDate(), sessions: data.sessions.filter(x => x.date === date) }
+}))
+const ring = p => ({ '--done': Math.min(100, p.done / (data.goals[p.key] || 1) * 100) + '%' })
 function submit() { if (kg.value > 0) addWeight(kg.value); kg.value = '' }
 </script>
 
 <template>
-  <div class="card">
-    <div v-for="p in periods" :key="p.key" class="row">
-      <span>{{ p.label }} : {{ p.done }} séance(s)<progress :value="p.done" :max="data.goals[p.key]" /></span>
-      <label>Objectif <input v-model.number="data.goals[p.key]" type="number" min="1"></label>
+  <section class="card">
+    <h3>La semaine en un coup d’œil</h3>
+    <div class="week">
+      <div v-for="d in week" :key="d.date" :class="{ today: d.date === today() }">
+        <small>{{ d.day }}</small><b>{{ d.number }}</b>
+        <span v-for="(x, i) in d.sessions" :key="i" class="chip" :title="x.name">{{ x.name }}</span>
+      </div>
     </div>
+  </section>
+  <div class="grid">
+    <section v-for="p in periods" :key="p.key" class="card goal">
+      <h3>{{ p.label }}</h3>
+      <div class="ring" :style="ring(p)"><b>{{ p.done }}/{{ data.goals[p.key] }}</b></div>
+      <label>Objectif <input v-model.number="data.goals[p.key]" type="number" min="1"></label>
+    </section>
   </div>
   <div class="card">
     <h3>Poids <span v-if="recent.length">: {{ recent.at(-1).kg }} kg</span></h3>

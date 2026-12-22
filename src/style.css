@@ -1,17 +1,44 @@
-:root{--bg:#eef1f4;--card:#fff;--ink:#14213a;--line:#cdd5df;--go:#1f5eff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#101827;--card:#1a2437;--ink:#eef2f8;--line:#34415a;--go:#5c8aff;color-scheme:dark}}
+:root{--bg:#f3f2ee;--card:#fff;--ink:#1f2633;--line:#e2e0da;--go:#3d5475;--accent:#e06b3c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131821;--card:#1d2431;--ink:#eceff5;--line:#323b4c;--go:#6f8fc0;--accent:#f08055;color-scheme:dark}}
 *{box-sizing:border-box}
-body{max-width:640px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
-button{cursor:pointer;font-weight:600}
-.primary{background:var(--go);color:#fff}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.row>*{flex:1;min-width:0}
+body{max-width:1000px;margin:0 auto;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1{font-size:clamp(2rem,7vw,3rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;margin:12px 0}
+h3{margin:0 0 10px;font-size:.95rem;text-transform:uppercase}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+button{cursor:pointer;font-weight:600;margin:2px;transition:transform .12s,box-shadow .2s,background .2s}
+button:hover:enabled{box-shadow:0 4px 14px #0002}
+button:active:enabled{transform:scale(.95)}
+button:disabled{opacity:.45}
 input{width:100%}
-.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+input[type=checkbox]{width:auto;min-height:0}
+.primary{background:var(--go);border-color:var(--go);color:#fff}
+.link{border:0;background:none;text-decoration:underline}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 6px 20px #00000012;animation:rise .3s both}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tile{min-height:120px;font-size:1.3rem;text-align:left}
+.cover{height:110px;border-radius:16px;background:repeating-linear-gradient(170deg,var(--go) 0 34px,#fff9 34px 37px)}
+.layout{display:grid;gap:12px}
+.layout main{min-width:0}
+.side{display:flex;gap:4px}
+.side button{border-color:transparent;background:none;text-align:left}
+.side .active{background:var(--card);border-left:4px solid var(--accent)}
+@media(min-width:760px){.layout{grid-template-columns:200px 1fr}.side{flex-direction:column;align-self:start;position:sticky;top:12px}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.row>*{flex:1;min-width:0}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week>div{min-height:90px;border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:3px}
+.week .today{border:2px solid var(--accent)}
+.chip{background:var(--go);color:#fff;border-radius:4px;padding:0 3px;font-size:.7rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.goal{text-align:center}
+.ring{width:120px;aspect-ratio:1;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;background:radial-gradient(var(--card) 62%,#0000 63%),conic-gradient(var(--accent) var(--done),var(--line) 0)}
+.auth{max-width:400px;margin:5vh auto;display:grid;gap:8px}
+.account{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .clock{font-size:4rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
-progress,svg{display:block;width:100%}
 .handle{cursor:grab;display:inline-block;padding:6px 0}
-.block{border:1px solid var(--line)}
-button{margin:2px}
+.block{border:2px dashed var(--line)}
+svg{display:block;width:100%}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.page-enter-active,.page-leave-active{transition:opacity .18s,transform .18s}
+.page-enter-from{opacity:0;transform:translateY(10px)}
+.page-leave-to{opacity:0;transform:translateY(-6px)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
