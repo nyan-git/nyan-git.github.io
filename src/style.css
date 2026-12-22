@@ -68,3 +68,30 @@ summary{cursor:pointer;min-height:44px}
 .page-enter-active,.page-leave-active{transition:opacity .18s,transform .18s}
 .page-enter-from,.page-leave-to{opacity:0;transform:translateY(8px)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Boutons : texte sur une ligne, même hauteur sur une même rangée */
+button,.pill{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+.row,.head{row-gap:12px}
+.row>button,.chips>button,.actions>button{align-self:stretch}
+.chips{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:2px}
+.chips>button{flex:1 0 auto;padding-inline:16px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.account{flex-wrap:nowrap}
+.hero .head{align-items:center;gap:20px}
+.weight-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:18px 0}
+.weight-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.stack{display:grid;gap:16px}.stack .card{margin:0}
+.player h2{margin:18px 0}.player .card{margin-top:16px;text-align:center}
+.bars i{transition:height .4s}
+.profile i{transition:height .4s}
+.fade{animation:rise .35s both}
+.expand-enter-active,.expand-leave-active{transition:height .3s,opacity .3s;overflow:hidden}
+.expand-enter-from,.expand-leave-to{opacity:0}
+@media(max-width:759px){
+  .hero .head>button{width:100%}
+  .zone{grid-template-columns:1fr auto;gap:4px 12px}
+  .zone span{grid-column:1/-1}
+  .actions>button{flex:1 1 auto}
+  .player .actions>button{flex:1 1 0;white-space:normal}
+}
+.columns>.wide{grid-column:1/-1}

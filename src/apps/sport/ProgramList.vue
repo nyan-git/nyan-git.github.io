@@ -76,7 +76,7 @@ const share = program => attempt(async () => { await publish(program); notify('P
         <button v-if="i === 0 && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
       </div>
       <ProgramBars v-if="i === 0" :segments="toSegments(c.program)" style="--h:220px" />
-      <div class="head" style="justify-content:start">
+      <div class="actions">
         <button v-if="i && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
         <button @click="emit('edit', c.program.id)">Modifier</button>
         <button v-if="i" @click="more = more === c.program.id ? null : c.program.id">Plus</button>

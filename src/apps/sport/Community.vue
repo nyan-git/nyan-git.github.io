@@ -1,13 +1,12 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { user } from '../../shared/supabase'
 import { listShared, markUsed } from './community'
 import { goals, stats, toProgram } from './programTypes'
 import { data } from './store'
-import ProgramDetails from './ProgramDetails.vue'
+import Expand from '../../shared/Expand.vue'
+import CommunityDetails from './CommunityDetails.vue'
 import ProgramBars from './ProgramBars.vue'
-import SessionStats from './SessionStats.vue'
-import { plannedTrack } from './domain/session'
 import { toSegments } from './programTypes'
 
 const emit = defineEmits(['play', 'edit'])
@@ -33,7 +32,13 @@ onMounted(async () => {
   } catch (e) { message.value = e.message }
 })
 const picked = ref(null)
-const selected = computed(() => cards.value.find(c => c.row === picked.value) ?? cards.value[0])
+// Grand écran : panneau à droite. Mobile : détails sous la carte touchée.
+const media = matchMedia('(min-width: 760px)'), wide = ref(media.matches)
+const resize = () => { wide.value = media.matches }
+media.addEventListener('change', resize)
+onUnmounted(() => media.removeEventListener('change', resize))
+const selected = computed(() => cards.value.find(c => c.row === picked.value) ?? (wide.value ? cards.value[0] : null))
+const pick = card => { picked.value = !wide.value && picked.value === card.row ? null : card.row }
 const used = card => markUsed(card.row).catch(e => { message.value = e.message })
 function play(card) {
   used(card)
@@ -56,20 +61,22 @@ function copy(card) {
     </div>
   </div>
   <p role="status">{{ message }}</p>
-  <div v-if="selected" class="split">
-    <div>
-      <article v-for="c in cards" :key="c.row.user_id + c.row.program_id" class="card" :class="{ selected: c === selected }" @click="picked = c.row">
-        <small>{{ c.row.user_id === user?.id ? 'Partagé par vous' : 'Communauté' }} · {{ c.row.uses }} utilisateur(s)</small>
-        <h3>{{ c.program.name }}</h3>
-        <ProgramBars :segments="toSegments(c.program)" style="--h:90px" />
-        <button class="primary" @click="play(c)">Lancer</button>
-        <button @click="copy(c)">Copier en brouillon</button>
-      </article>
+  <div class="split">
+    <div class="stack">
+      <div v-for="c in cards" :key="c.row.user_id + c.row.program_id">
+        <article class="card" :class="{ selected: c === selected }" @click="pick(c)">
+          <small>{{ c.row.user_id === user?.id ? 'Partagé par vous' : 'Communauté' }} · {{ c.row.uses }} utilisateur(s)</small>
+          <h3>{{ c.program.name }}</h3>
+          <ProgramBars :segments="toSegments(c.program)" style="--h:90px" />
+          <div class="actions">
+            <button class="primary" @click.stop="play(c)">Lancer</button>
+            <button @click.stop="copy(c)">Copier en brouillon</button>
+            <button v-if="!wide" @click.stop="pick(c)">{{ c === selected ? 'Fermer' : 'Détails' }}</button>
+          </div>
+        </article>
+        <Expand><div v-if="!wide && c === selected"><CommunityDetails :program="c.program" style="margin-top:10px" /></div></Expand>
+      </div>
     </div>
-    <section class="card">
-      <h2>Détails du programme</h2>
-      <SessionStats v-if="selected.program.type === 'treadmill'" :key="selected.row.program_id" v-bind="plannedTrack(toSegments(selected.program))" :segments="toSegments(selected.program)" />
-      <ProgramDetails v-else :key="selected.row.program_id + 'd'" :program="selected.program" />
-    </section>
+    <CommunityDetails v-if="wide && selected" :key="selected.row.user_id + selected.row.program_id" :program="selected.program" />
   </div>
 </template>

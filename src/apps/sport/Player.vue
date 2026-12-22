@@ -22,12 +22,15 @@ let elapsed = 0, measured = null, saved = false, last, lock, moved = false, stop
 const report = error => { message.value = `${error.message}. Utilisez la console du tapis.` }
 const drive = action => { if (isTreadmill && connected.value) action().catch(report) }
 
-// Enregistre la séance une seule fois, si elle a duré au moins une minute.
-function saveSession() {
-  if (saved || elapsed < 60) return
+// Enregistre la séance une seule fois. `completed` : dernière étape validée.
+function saveSession(completed = false) {
+  if (saved || (!completed && !elapsed)) return
   saved = true
-  addSession({ name: props.program.name, minutes: Math.round(elapsed / 60) },
-    isTreadmill ? { track, duration: Math.round(elapsed) } : {})
+  addSession({ name: props.program.name, minutes: Math.round(elapsed / 60) }, {
+    program: JSON.parse(JSON.stringify(props.program)),
+    duration: Math.max(1, Math.round(elapsed)),
+    ...(isTreadmill && { track })
+  })
   finished.value = data.sessions[0].id
 }
 // Arrêt volontaire : récapitulatif si la séance a été enregistrée, sinon retour.
@@ -76,8 +79,7 @@ function pause() { running.value = false; drive(treadmill.pause) }
 function next() {
   if (index.value === segments.length - 1) {
     running.value = false
-    message.value = 'Séance terminée, bravo.'
-    saveSession()
+    saveSession(true)
     return drive(treadmill.stop)
   }
   index.value++
@@ -107,8 +109,8 @@ const clock = computed(() => {
 
 <template>
   <SessionSummary v-if="finished" :id="finished" :steps="index + 1" :total="segments.length" @close="$emit('close')" />
-  <template v-else>
-  <button :disabled="busy" @click="finish">Terminer la séance</button>
+  <div v-else class="player">
+  <button :disabled="busy" @click="finish">← Arrêter la séance</button>
   <h2>{{ program.name }}</h2>
   <button v-if="isTreadmill && !connected" :disabled="busy || running" @click="connect">Connecter le tapis (facultatif)</button>
   <div class="card">
@@ -117,10 +119,10 @@ const clock = computed(() => {
     <p v-if="segments[index + 1]">Ensuite : {{ segments[index + 1].label }}</p>
   </div>
   <p role="status">{{ countdown ? 'La bande va démarrer, placez-vous sur les repose-pieds.' : message }}</p>
-  <div class="row">
-    <button v-if="!running" class="primary" :disabled="busy" @click="play">Démarrer / reprendre</button>
+  <div class="actions">
+    <button v-if="!running" class="primary" :disabled="busy" @click="play">{{ index || remaining !== segments[0].seconds ? 'Reprendre' : 'Démarrer' }}</button>
     <button v-else @click="pause">Pause</button>
-    <button :disabled="busy" @click="next">Étape suivante</button>
+    <button :disabled="busy" @click="next">{{ index === segments.length - 1 ? 'Terminer la séance' : 'Étape suivante' }}</button>
   </div>
-  </template>
+  </div>
 </template>

@@ -12,7 +12,7 @@ const format = n => Math.round(n * 10) / 10
 
 <template>
   <section class="card">
-    <div class="head"><h2>12 dernières semaines</h2><div class="row"><button v-for="(label, key) in metrics" :key="key" :class="{ primary: metric === key }" @click="metric = key">{{ label }}</button></div></div>
+    <div class="head"><h2>12 dernières semaines</h2><div class="chips"><button v-for="(label, key) in metrics" :key="key" :class="{ primary: metric === key }" @click="metric = key">{{ label }}</button></div></div>
     <div class="bars">
       <div v-for="w in weeks" :key="w.week" :title="`Semaine du ${w.week} : ${format(w[metric])}`">
         <small>{{ format(w[metric]) }}</small>

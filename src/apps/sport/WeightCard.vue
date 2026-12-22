@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { change, progress, since } from './domain/weight'
+import Expand from '../../shared/Expand.vue'
 import { notify } from '../../shared/notify'
 import { addWeight, data, removeEntry, today } from './store'
 
@@ -35,26 +36,26 @@ function submit() {
   <section class="card">
     <div class="head">
       <h2>Poids</h2>
-      <div class="row"><button v-for="(n, label) in periods" :key="n" :class="{ primary: days === n }" @click="days = n">{{ label }}</button></div>
+      <div class="chips"><button v-for="(n, label) in periods" :key="n" :class="{ primary: days === n }" @click="days = n">{{ label }}</button></div>
     </div>
-    <div v-if="data.weights.length" class="row">
-      <span class="big" style="flex:0">{{ number(data.weights.at(-1).kg) }}&nbsp;kg</span>
+    <div v-if="data.weights.length" class="weight-now">
+      <span class="big">{{ number(data.weights.at(-1).kg) }}&nbsp;kg</span>
       <span class="muted">{{ signed(change(data.weights)) }} depuis le départ<br>Sur la période : {{ signed(change(shown)) }}</span>
     </div>
     <p v-else>Notez votre première pesée pour voir la courbe.</p>
-    <svg v-if="shown.length > 1" viewBox="0 0 600 140">
+    <svg v-if="shown.length > 1" :key="days" class="fade" viewBox="0 0 600 140">
       <polyline :points="points" fill="none" stroke="var(--go)" stroke-width="4" />
       <circle :cx="600" :cy="points.split(',').at(-1)" r="7" fill="var(--accent)" />
     </svg>
     <template v-if="done !== null"><progress :value="done" max="100" /><p class="muted">{{ done }} % du chemin parcouru</p></template>
-    <form class="row" @submit.prevent="submit">
+    <form class="weight-form" @submit.prevent="submit">
       <input v-model.number="form.kg" type="number" step="0.1" min="20" max="400" required placeholder="kg" aria-label="Poids en kg">
       <input v-model="form.note" placeholder="Note" aria-label="Note">
       <input v-if="history" v-model="form.date" type="date" :max="today()" required aria-label="Date">
       <button class="primary">Enregistrer</button>
       <button type="button" class="link" @click="history = !history">{{ history ? 'Masquer' : 'Voir' }} l’historique</button>
     </form>
-    <template v-if="history">
+    <Expand><div v-if="history">
       <label>Objectif (kg) <input v-model.number="data.goals.weight" type="number" step="0.1"></label>
       <div class="row">
         <select v-model="from" aria-label="Première date"><option value="">Du…</option><option v-for="w in data.weights" :key="w.date">{{ w.date }}</option></select>
@@ -66,6 +67,6 @@ function submit() {
         <button @click="Object.assign(form, { note: '', ...w })">Modifier</button>
         <button @click="removeEntry('weights', w)">Supprimer</button>
       </div>
-    </template>
+    </div></Expand>
   </section>
 </template>

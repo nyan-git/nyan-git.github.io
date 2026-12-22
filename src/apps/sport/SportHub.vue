@@ -49,7 +49,7 @@ async function importFile({ target }) {
         <Community v-else-if="view === 'community'" @play="play" @edit="edit" />
         <DraftEditor v-else-if="view === 'edit'" :id="editedId" @close="view = 'list'" />
         <template v-else>
-          <Dashboard />
+          <Dashboard @play="play" />
           <div class="head" style="justify-content:start">
             <button @click="downloadJson(data, 'sport.json')">Exporter une copie</button>
             <label class="pill">Importer un fichier<input type="file" accept=".json" hidden @change="importFile"></label>
