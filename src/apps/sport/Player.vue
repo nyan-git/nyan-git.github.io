@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import * as treadmill from './treadmill'
-import { programTypes } from './programTypes'
+import { toSegments } from './programTypes'
+import { addSession } from './store'
 
 const props = defineProps({ program: Object })
 defineEmits(['close'])
-const segments = programTypes[props.program.type].toSegments(props.program.steps)
+const segments = toSegments(props.program)
 const isTreadmill = props.program.type === 'treadmill'
 
 const index = ref(0), remaining = ref(segments[0].seconds), running = ref(false), busy = ref(false)
@@ -54,6 +55,7 @@ function next() {
   if (index.value === segments.length - 1) {
     running.value = false
     message.value = 'Séance terminée, bravo.'
+    addSession(props.program)
     return drive(treadmill.stop)
   }
   index.value++

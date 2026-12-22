@@ -10,3 +10,8 @@ button{cursor:pointer;font-weight:600}
 input{width:100%}
 .card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
 .clock{font-size:4rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+progress,svg{display:block;width:100%}
+.handle{cursor:grab;display:inline-block;padding:6px 0}
+.block{border:1px solid var(--line)}
+button{margin:2px}
