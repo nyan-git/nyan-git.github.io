@@ -1,0 +1,94 @@
+<script setup>
+import { computed, onUnmounted, ref } from 'vue'
+import * as treadmill from './treadmill'
+import { programTypes } from './programTypes'
+
+const props = defineProps({ program: Object })
+defineEmits(['close'])
+const segments = programTypes[props.program.type].toSegments(props.program.steps)
+const isTreadmill = props.program.type === 'treadmill'
+
+const index = ref(0), remaining = ref(segments[0].seconds), running = ref(false), busy = ref(false)
+const connected = ref(treadmill.isConnected()), message = ref(''), countdown = ref(0)
+const segment = computed(() => segments[index.value])
+let last, lock, moved = false, stoppedSince = 0, alive = true
+
+const report = error => { message.value = `${error.message}. Utilisez la console du tapis.` }
+const drive = action => { if (isTreadmill && connected.value) action().catch(report) }
+
+function onSpeed(speed) {
+  if (speed > 0) { moved = true; stoppedSince = 0 }
+  else if (running.value && moved) {
+    stoppedSince ||= Date.now()
+    if (Date.now() - stoppedSince > 2000) running.value = false
+  }
+}
+async function connect() {
+  busy.value = true
+  try {
+    await treadmill.connect({ onSpeed, onDisconnect: () => {
+      connected.value = running.value = false
+      message.value = 'Connexion perdue. Arrêtez la bande sur la console.'
+    } })
+    connected.value = true
+  } catch (error) { message.value = error.message }
+  busy.value = false
+}
+
+async function play() {
+  busy.value = true
+  message.value = ''
+  if (isTreadmill && connected.value) {
+    for (countdown.value = 5; countdown.value && alive; countdown.value--) await new Promise(r => setTimeout(r, 1000))
+    if (!alive) return
+    await treadmill.start().catch(report)
+    moved = false; stoppedSince = 0
+    drive(() => treadmill.setTarget(segment.value.target))
+  }
+  last = Date.now(); running.value = true; busy.value = false
+  lock = await navigator.wakeLock?.request('screen').catch(() => null)
+}
+function pause() { running.value = false; drive(treadmill.pause) }
+
+function next() {
+  if (index.value === segments.length - 1) {
+    running.value = false
+    message.value = 'Séance terminée, bravo.'
+    return drive(treadmill.stop)
+  }
+  index.value++
+  remaining.value = segment.value.seconds
+  if (running.value && segment.value.target) drive(() => treadmill.setTarget(segment.value.target))
+}
+const timer = setInterval(() => {
+  const now = Date.now()
+  if (running.value && segment.value.seconds) {
+    remaining.value -= (now - last) / 1000
+    if (remaining.value <= 0) next()
+  }
+  last = now
+}, 250)
+onUnmounted(() => { alive = false; clearInterval(timer); lock?.release(); drive(treadmill.stop) })
+
+const clock = computed(() => {
+  const s = Math.max(0, Math.ceil(remaining.value))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
+</script>
+
+<template>
+  <button @click="$emit('close')">Quitter la séance</button>
+  <h2>{{ program.name }}</h2>
+  <button v-if="isTreadmill && !connected" :disabled="busy || running" @click="connect">Connecter le tapis (facultatif)</button>
+  <div class="card">
+    <p>Étape {{ index + 1 }}/{{ segments.length }} : {{ segment.label }}</p>
+    <div class="clock">{{ countdown || (segment.seconds ? clock : 'À vous') }}</div>
+    <p v-if="segments[index + 1]">Ensuite : {{ segments[index + 1].label }}</p>
+  </div>
+  <p role="status">{{ countdown ? 'La bande va démarrer, placez-vous sur les repose-pieds.' : message }}</p>
+  <div class="row">
+    <button v-if="!running" class="primary" :disabled="busy" @click="play">Démarrer / reprendre</button>
+    <button v-else @click="pause">Pause</button>
+    <button :disabled="busy" @click="next">Étape suivante</button>
+  </div>
+</template>
