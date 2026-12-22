@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import SessionStats from './SessionStats.vue'
 import { addSession, data, removeEntry, today } from './store'
 
 const limit = ref(5)
@@ -21,6 +22,7 @@ const add = () => addSession(sessions.value[0] ?? { name: 'Séance libre' })
         <input v-model.number="s.minutes" type="number" min="0" placeholder="minutes" aria-label="Durée en minutes">
       </div>
       <input v-model="s.note" placeholder="Commentaire" aria-label="Commentaire">
+      <SessionStats v-if="s.track?.length" :track="s.track" :duration="s.duration" />
       <button @click="addSession(s)">Refaire aujourd’hui</button>
       <button @click="removeEntry('sessions', s)">Supprimer</button>
     </details>

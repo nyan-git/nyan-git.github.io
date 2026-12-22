@@ -24,8 +24,8 @@ export const data = useStore('sport', {
 export const today = () => new Date().toLocaleDateString('sv')
 const byDate = (a, b) => a.date.localeCompare(b.date)
 
-export function addSession({ name, minutes = 30, note = '' }) {
-  data.sessions.unshift({ id: crypto.randomUUID(), name, minutes, note, date: today() })
+export function addSession({ name, minutes = 30, note = '' }, recording = {}) {
+  data.sessions.unshift({ id: crypto.randomUUID(), name, minutes, note, date: today(), ...recording })
 }
 // Une seule pesée par jour : la nouvelle remplace l’ancienne.
 export function addWeight({ date, kg, note }) {

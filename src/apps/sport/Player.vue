@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import * as treadmill from './treadmill'
 import { toSegments } from './programTypes'
 import { addSession } from './store'
+import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
 defineEmits(['close'])
@@ -12,12 +13,21 @@ const isTreadmill = props.program.type === 'treadmill'
 const index = ref(0), remaining = ref(segments[0].seconds), running = ref(false), busy = ref(false)
 const connected = ref(treadmill.isConnected()), message = ref(''), countdown = ref(0)
 const segment = computed(() => segments[index.value])
-let last, lock, moved = false, stoppedSince = 0, alive = true
+const track = []
+let elapsed = 0, measured = null, saved = false, last, lock, moved = false, stoppedSince = 0, alive = true
 
 const report = error => { message.value = `${error.message}. Utilisez la console du tapis.` }
 const drive = action => { if (isTreadmill && connected.value) action().catch(report) }
 
+// Enregistre la séance une seule fois, si elle a duré au moins une minute.
+function saveSession() {
+  if (saved || elapsed < 60) return
+  saved = true
+  addSession({ name: props.program.name, minutes: Math.round(elapsed / 60) },
+    isTreadmill ? { track, duration: Math.round(elapsed) } : {})
+}
 function onSpeed(speed) {
+  measured = speed
   if (speed > 0) { moved = true; stoppedSince = 0 }
   else if (running.value && moved) {
     stoppedSince ||= Date.now()
@@ -29,6 +39,7 @@ async function connect() {
   try {
     await treadmill.connect({ onSpeed, onDisconnect: () => {
       connected.value = running.value = false
+      measured = null
       message.value = 'Connexion perdue. Arrêtez la bande sur la console.'
     } })
     connected.value = true
@@ -55,7 +66,7 @@ function next() {
   if (index.value === segments.length - 1) {
     running.value = false
     message.value = 'Séance terminée, bravo.'
-    addSession(props.program)
+    saveSession()
     return drive(treadmill.stop)
   }
   index.value++
@@ -64,13 +75,18 @@ function next() {
 }
 const timer = setInterval(() => {
   const now = Date.now()
+  if (running.value) {
+    const { target } = segment.value
+    if (target) record(track, elapsed, measured ?? target.speed, target.incline)
+    elapsed += (now - last) / 1000
+  }
   if (running.value && segment.value.seconds) {
     remaining.value -= (now - last) / 1000
     if (remaining.value <= 0) next()
   }
   last = now
 }, 250)
-onUnmounted(() => { alive = false; clearInterval(timer); lock?.release(); drive(treadmill.stop) })
+onUnmounted(() => { saveSession(); alive = false; clearInterval(timer); lock?.release(); drive(treadmill.stop) })
 
 const clock = computed(() => {
   const s = Math.max(0, Math.ceil(remaining.value))

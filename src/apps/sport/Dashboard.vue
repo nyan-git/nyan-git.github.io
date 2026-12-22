@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { data, today, undo } from './store'
 import WeightCard from './WeightCard.vue'
+import Evolution from './Evolution.vue'
 import SessionsCard from './SessionsCard.vue'
 const monday = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toLocaleDateString('sv') }
 const periods = computed(() => [
@@ -33,6 +34,7 @@ const ring = p => ({ '--done': Math.min(100, p.done / (data.goals[p.key] || 1) *
       <label>Objectif <input v-model.number="data.goals[p.key]" type="number" min="1"></label>
     </section>
   </div>
+  <Evolution />
   <div class="columns"><WeightCard /><SessionsCard /></div>
   <div v-if="undo" class="toast" role="status">Élément supprimé <button @click="undo()">Annuler</button></div>
 </template>

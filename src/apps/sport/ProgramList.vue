@@ -1,6 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { user } from '../../shared/supabase'
+import SessionStats from './SessionStats.vue'
+import { plannedTrack } from './domain/session'
+import { toSegments } from './programTypes'
 import { myPublished, publish, unpublish } from './community'
 import { programTypes, stats, toProgram } from './programTypes'
 import { data } from './store'
@@ -12,7 +15,7 @@ const cards = computed(() => data.programs
   .sort((a, b) => sort.value === 'name' ? a.name.localeCompare(b.name) : a[sort.value] - b[sort.value]))
 function add(program) { data.programs.push(program); emit('edit', program.id) }
 const create = () => add(toProgram({ name: 'Nouveau programme', type: newType.value, steps: [programTypes[newType.value].newStep()] }))
-const published = ref([]), error = ref('')
+const openPreview = ref(null), published = ref([]), error = ref('')
 async function attempt(action) {
   error.value = ''
   try {
@@ -48,6 +51,10 @@ async function remove(program) {
       <p>{{ programTypes[c.type].label }}, {{ c.minutes }} min, difficulté {{ c.difficulty }}/5, {{ c.equipment ? 'avec' : 'sans' }} équipement</p>
       <p v-if="c.speed">Vitesse min/moy/max : {{ c.speed }} km/h<br>Pente min/moy/max : {{ c.incline }} %</p>
       <p v-if="c.load">Charge max : {{ c.load }} kg</p>
+      <details v-if="c.type === 'treadmill'" @toggle="openPreview = $event.target.open ? c.id : null">
+        <summary>Aperçu des courbes</summary>
+        <SessionStats v-if="openPreview === c.id" v-bind="plannedTrack(toSegments(c.program))" />
+      </details>
       <button class="primary" @click="emit('play', c.id)">Lancer</button>
       <button @click="emit('edit', c.id)">Modifier</button>
       <button @click="add(toProgram({ ...c.program, name: c.name + ' (copie)' }))">Dupliquer</button>
