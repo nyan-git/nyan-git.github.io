@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { downloadJson } from '../../shared/storage'
 import { toProgram } from './programTypes'
 import { data } from './store'
@@ -11,15 +11,35 @@ import Community from './Community.vue'
 import AccountMenu from '../../shared/AccountMenu.vue'
 import { user } from '../../shared/supabase'
 
-defineEmits(['home'])
-const view = ref('home'), error = ref('')
-const editedId = ref(), playing = ref(), origin = ref('list')
-function edit(id) { editedId.value = id; view.value = 'edit' }
-function play(program) {
-  playing.value = program
-  origin.value = view.value
-  view.value = 'play'
+const emit = defineEmits(['home'])
+const error = ref(''), player = ref()
+// Pile des pages visitées, pour pouvoir revenir en arrière.
+const trail = ref([{ view: 'home' }])
+const page = computed(() => trail.value.at(-1))
+const view = computed(() => page.value.view)
+let pending = null
+
+// Une séance en cours doit d’abord confirmer qu’on peut la quitter.
+function leave(action) {
+  if (view.value === 'play' && player.value && !player.value.requestLeave()) pending = action
+  else action()
 }
+function show(next) {
+  const base = view.value === 'play' ? trail.value.slice(0, -1) : trail.value
+  const same = base.at(-1).view === next.view && next.view !== 'edit'
+  trail.value = same ? base : [...base, next].slice(-20)
+}
+const previous = () => { trail.value = trail.value.slice(0, -1) }
+const go = next => leave(() => show(next))
+const back = () => leave(trail.value.length > 1 ? previous : () => emit('home'))
+function closePlayer() {
+  const action = pending ?? previous
+  pending = null
+  action()
+}
+const edit = id => go({ view: 'edit', id })
+const play = program => go({ view: 'play', program })
+
 async function importFile({ target }) {
   try {
     const file = JSON.parse(await target.files[0].text())
@@ -34,20 +54,21 @@ async function importFile({ target }) {
 <template>
   <div>
     <header class="topbar">
-      <button class="link big-brand" title="Retour à Home Station" @click="$emit('home')">Hub Santé</button>
+      <button class="link big-brand" title="Retour à Home Station" @click="leave(() => emit('home'))">Hub Santé</button>
       <nav class="tabs">
-        <button :class="{ active: view === 'home' }" @click="view = 'home'">Tableau de bord</button>
-        <button :class="{ active: view === 'list' || view === 'edit' }" @click="view = 'list'">Mes programmes</button>
-        <button v-if="user" :class="{ active: view === 'community' }" @click="view = 'community'">Communauté</button>
+        <button :class="{ active: view === 'home' }" @click="go({ view: 'home' })">Tableau de bord</button>
+        <button :class="{ active: view === 'list' || view === 'edit' }" @click="go({ view: 'list' })">Mes programmes</button>
+        <button v-if="user" :class="{ active: view === 'community' }" @click="go({ view: 'community' })">Communauté</button>
       </nav>
       <AccountMenu />
     </header>
+    <button v-if="view !== 'play'" class="link" @click="back">← {{ trail.length > 1 ? 'Retour' : 'Home Station' }}</button>
     <Transition name="page" mode="out-in">
       <main :key="view">
-        <Player v-if="view === 'play'" :program="playing" @close="view = origin" />
+        <Player v-if="view === 'play'" ref="player" :program="page.program" @close="closePlayer" @stay="pending = null" />
         <ProgramList v-else-if="view === 'list'" @play="play" @edit="edit" />
         <Community v-else-if="view === 'community'" @play="play" @edit="edit" />
-        <DraftEditor v-else-if="view === 'edit'" :id="editedId" @close="view = 'list'" />
+        <DraftEditor v-else-if="view === 'edit'" :id="page.id" @close="back" />
         <template v-else>
           <Dashboard @play="play" />
           <div class="head" style="justify-content:start">

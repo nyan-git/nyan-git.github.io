@@ -16,7 +16,7 @@ const current = shallowRef(null)
       <div v-else>
         <div class="head"><h1>Home Station</h1><AccountMenu /></div>
         <div class="grid">
-          <button v-for="s in sections" :key="s.name" class="card big" @click="current = s">{{ s.name }}</button>
+          <button v-for="s in sections" :key="s.name" class="card big" style="font-size:2rem" @click="current = s">{{ s.name }}</button>
         </div>
       </div>
     </Transition>

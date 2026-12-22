@@ -95,3 +95,10 @@ button,.pill{white-space:nowrap;display:inline-flex;align-items:center;justify-c
   .player .actions>button{flex:1 1 0;white-space:normal}
 }
 .columns>.wide{grid-column:1/-1}
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#0009}
+.overlay .card{max-width:460px;margin:0}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.month button{min-height:40px;padding:0;border-color:transparent}
+.month .done{background:var(--go);color:#fff}
+.month .today{border:2px solid var(--accent)}
+.month .picked{outline:2px solid var(--ink)}

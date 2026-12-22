@@ -8,7 +8,8 @@ import { data } from './store'
 import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'stay'])
+const asking = ref(false)
 const finished = ref(null)
 const segments = toSegments(props.program)
 const isTreadmill = props.program.type === 'treadmill'
@@ -33,12 +34,27 @@ function saveSession(completed = false) {
   })
   finished.value = data.sessions[0].id
 }
-// Arrêt volontaire : récapitulatif si la séance a été enregistrée, sinon retour.
-function finish() {
-  running.value = false
+// Vrai si l’on peut partir sans rien perdre ; sinon demande quoi faire.
+function requestLeave() {
+  if (saved || !elapsed) return true
+  if (running.value) pause()
+  asking.value = true
+  return false
+}
+defineExpose({ requestLeave })
+function quit() { if (requestLeave()) emit('close') }
+function keepSession() {
+  asking.value = false
   drive(treadmill.stop)
   saveSession()
-  if (!finished.value) emit('close')
+}
+function discardSession() {
+  saved = true
+  emit('close')
+}
+function resume() {
+  asking.value = false
+  emit('stay')
 }
 function onSpeed(speed) {
   measured = speed
@@ -110,7 +126,18 @@ const clock = computed(() => {
 <template>
   <SessionSummary v-if="finished" :id="finished" :steps="index + 1" :total="segments.length" @close="$emit('close')" />
   <div v-else class="player">
-  <button :disabled="busy" @click="finish">← Arrêter la séance</button>
+  <button :disabled="busy" @click="quit">← Quitter la séance</button>
+  <div v-if="asking" class="overlay" role="dialog" aria-modal="true" aria-label="Quitter la séance">
+    <div class="card">
+      <h2>Quitter la séance ?</h2>
+      <p>La séance est en pause. Voulez-vous l’enregistrer ?</p>
+      <div class="actions">
+        <button class="primary" @click="keepSession">Enregistrer et quitter</button>
+        <button @click="discardSession">Quitter sans enregistrer</button>
+        <button @click="resume">Continuer la séance</button>
+      </div>
+    </div>
+  </div>
   <h2>{{ program.name }}</h2>
   <button v-if="isTreadmill && !connected" :disabled="busy || running" @click="connect">Connecter le tapis (facultatif)</button>
   <div class="card">

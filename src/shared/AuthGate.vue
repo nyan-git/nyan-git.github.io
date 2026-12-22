@@ -1,8 +1,9 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { supabase, user } from './supabase'
+import { skipped } from './authState'
 
-const skipped = ref(!supabase), signingUp = ref(false), busy = ref(false), message = ref('')
+const signingUp = ref(false), busy = ref(false), message = ref('')
 const form = reactive({ email: '', password: '', confirm: '', invite: '' })
 
 function toggle() { signingUp.value = !signingUp.value; message.value = '' }
@@ -22,7 +23,7 @@ async function submit() {
 
 <template>
   <Transition name="page" mode="out-in">
-    <div v-if="user || skipped">
+    <div v-if="user || skipped || !supabase">
       <slot />
     </div>
     <form v-else class="card auth" @submit.prevent="submit">
