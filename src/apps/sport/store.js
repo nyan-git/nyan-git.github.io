@@ -1,4 +1,5 @@
 // Données du sport, enregistrées automatiquement à chaque changement.
+import { ref } from 'vue'
 import { load } from '../../shared/storage'
 import { useStore } from '../../shared/sync'
 import { toProgram } from './programTypes'
@@ -21,7 +22,26 @@ export const data = useStore('sport', {
 })
 
 export const today = () => new Date().toLocaleDateString('sv')
-export const addSession = ({ name }) => data.sessions.unshift({ id: crypto.randomUUID(), name, date: today() })
-export function addWeight(kg) {
-  data.weights = [...data.weights.filter(w => w.date !== today()), { date: today(), kg }]
+const byDate = (a, b) => a.date.localeCompare(b.date)
+
+export function addSession({ name, minutes = 30, note = '' }) {
+  data.sessions.unshift({ id: crypto.randomUUID(), name, minutes, note, date: today() })
+}
+// Une seule pesée par jour : la nouvelle remplace l’ancienne.
+export function addWeight({ date, kg, note }) {
+  data.weights = [...data.weights.filter(w => w.date !== date), { date, kg, note }].sort(byDate)
+}
+
+export const undo = ref(null)
+let timer
+export function removeEntry(list, entry) {
+  const [removed] = data[list].splice(data[list].indexOf(entry), 1)
+  clearTimeout(timer)
+  timer = setTimeout(() => { undo.value = null }, 8000)
+  undo.value = () => {
+    data[list].push(removed)
+    data[list].sort(byDate)
+    if (list === 'sessions') data[list].reverse()
+    undo.value = null
+  }
 }
