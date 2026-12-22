@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { programTypes } from './programTypes'
+import { goals, programTypes } from './programTypes'
 const props = defineProps({ program: Object })
 const type = computed(() => programTypes[props.program.type])
 const clamp = (step, f) => { step[f.key] = Math.min(f.max, Math.max(f.min, Number(step[f.key]) || 0)) }
@@ -21,6 +21,7 @@ const addBlock = () => props.program.blocks.push({ rounds: 3, steps: [type.value
 <template>
   <input v-model.lazy="program.name" aria-label="Nom du programme">
   <div class="row">
+    <label>Objectif <select v-model="program.goal"><option value="">Non précisé</option><option v-for="g in goals" :key="g">{{ g }}</option></select></label>
     <label>Difficulté (1 à 5) <input v-model.number="program.difficulty" type="number" min="1" max="5"></label>
     <label><input v-model="program.equipment" type="checkbox"> Avec équipement</label>
   </div>

@@ -1,18 +1,23 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { downloadJson } from '../../shared/storage'
 import { toProgram } from './programTypes'
 import { data } from './store'
 import Dashboard from './Dashboard.vue'
 import ProgramList from './ProgramList.vue'
-import ProgramEditor from './ProgramEditor.vue'
+import DraftEditor from './DraftEditor.vue'
 import Player from './Player.vue'
 import Community from './Community.vue'
 import { user } from '../../shared/supabase'
 
-const view = ref('home'), id = ref(), error = ref('')
-const selected = computed(() => data.programs.find(p => p.id === id.value))
-const open = (next, programId) => { id.value = programId; view.value = next }
+const view = ref('home'), error = ref('')
+const editedId = ref(), playing = ref(), origin = ref('list')
+function edit(id) { editedId.value = id; view.value = 'edit' }
+function play(program) {
+  playing.value = program
+  origin.value = view.value
+  view.value = 'play'
+}
 async function importFile({ target }) {
   try {
     const file = JSON.parse(await target.files[0].text())
@@ -35,10 +40,10 @@ async function importFile({ target }) {
     </nav>
     <Transition name="page" mode="out-in">
       <main :key="view">
-        <Player v-if="view === 'play'" :program="selected" @close="view = 'list'" />
-        <ProgramList v-else-if="view === 'list'" @play="open('play', $event)" @edit="open('edit', $event)" />
-        <Community v-else-if="view === 'community'" />
-        <ProgramEditor v-else-if="view === 'edit'" :program="selected" />
+        <Player v-if="view === 'play'" :program="playing" @close="view = origin" />
+        <ProgramList v-else-if="view === 'list'" @play="play" @edit="edit" />
+        <Community v-else-if="view === 'community'" @play="play" @edit="edit" />
+        <DraftEditor v-else-if="view === 'edit'" :id="editedId" @close="view = 'list'" />
         <template v-else>
           <Dashboard />
           <div class="row">

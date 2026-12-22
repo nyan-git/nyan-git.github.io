@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { change, progress, since } from './domain/weight'
+import { notify } from '../../shared/notify'
 import { addWeight, data, removeEntry, today } from './store'
 
 const periods = { '7 j': 7, '30 j': 30, '3 mois': 90, '6 mois': 180, '1 an': 365 }
@@ -16,8 +17,14 @@ const points = computed(() => {
   const start = Date.parse(list[0]?.date), length = Date.parse(list.at(-1)?.date) - start || 1
   return list.map(w => `${(Date.parse(w.date) - start) / length * 300},${75 - (w.kg - min) / span * 70}`).join(' ')
 })
+const from = ref(''), to = ref('')
+const between = computed(() => {
+  const pick = date => data.weights.find(w => w.date === date)
+  return from.value && to.value ? change([pick(from.value), pick(to.value)].filter(Boolean)) : null
+})
 function submit() {
   addWeight({ ...form })
+  notify('Pesée enregistrée')
   Object.assign(form, { date: today(), note: '' })
 }
 </script>
@@ -38,6 +45,11 @@ function submit() {
       <p>Sur la période : {{ signed(change(shown)) }}. Depuis le départ : {{ signed(change(data.weights)) }}.</p>
       <label>Objectif (kg) <input v-model.number="data.goals.weight" type="number" step="0.1"></label>
       <p v-if="done !== null">Progression : {{ done }} % <progress :value="done" max="100" /></p>
+      <div class="row">
+        <select v-model="from" aria-label="Première date"><option value="">Du…</option><option v-for="w in data.weights" :key="w.date">{{ w.date }}</option></select>
+        <select v-model="to" aria-label="Seconde date"><option value="">Au…</option><option v-for="w in data.weights" :key="w.date">{{ w.date }}</option></select>
+        <b v-if="between !== null">{{ signed(between) }}</b>
+      </div>
       <details>
         <summary>Historique</summary>
         <div v-for="w in [...shown].reverse()" :key="w.date" class="row">

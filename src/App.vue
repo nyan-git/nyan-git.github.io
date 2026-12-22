@@ -1,6 +1,7 @@
 <script setup>
 import { shallowRef } from 'vue'
 import sport from './apps/sport'
+import { notice } from './shared/notify'
 import AuthGate from './shared/AuthGate.vue'
 // Les futures parties (médiathèque, journal, tâches) s’ajoutent à cette liste.
 const sections = [sport]
@@ -23,4 +24,5 @@ const current = shallowRef(null)
       </div>
     </Transition>
   </AuthGate>
+  <Transition name="page"><div v-if="notice" class="toast top" role="status">{{ notice }}</div></Transition>
 </template>

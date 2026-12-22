@@ -1,21 +1,35 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { notify } from '../../shared/notify'
 import { user } from '../../shared/supabase'
-import SessionStats from './SessionStats.vue'
-import { plannedTrack } from './domain/session'
-import { toSegments } from './programTypes'
 import { myPublished, publish, unpublish } from './community'
-import { programTypes, stats, toProgram } from './programTypes'
+import { discard } from './domain/drafts'
+import { templates } from './domain/templates'
+import { goals, programTypes, stats, toProgram } from './programTypes'
 import { data } from './store'
+import ProgramDetails from './ProgramDetails.vue'
+
 const emit = defineEmits(['play', 'edit'])
-const search = ref(''), type = ref(''), sort = ref('name'), newType = ref('treadmill')
-const cards = computed(() => data.programs
-  .filter(p => (!type.value || p.type === type.value) && p.name.toLowerCase().includes(search.value.toLowerCase()))
-  .map(p => ({ ...p, ...stats(p), program: p }))
-  .sort((a, b) => sort.value === 'name' ? a.name.localeCompare(b.name) : a[sort.value] - b[sort.value]))
-function add(program) { data.programs.push(program); emit('edit', program.id) }
-const create = () => add(toProgram({ name: 'Nouveau programme', type: newType.value, steps: [programTypes[newType.value].newStep()] }))
-const openPreview = ref(null), published = ref([]), error = ref('')
+const search = ref(''), type = ref(''), goal = ref(''), sort = ref('name'), newType = ref('treadmill')
+const published = ref([]), error = ref('')
+
+const cards = computed(() => {
+  const unsaved = data.drafts.filter(d => !data.programs.some(p => p.id === d.id))
+  return [...data.programs, ...unsaved]
+    .filter(p => (!type.value || p.type === type.value) && (!goal.value || p.goal === goal.value) && p.name.toLowerCase().includes(search.value.toLowerCase()))
+    .map(program => ({ program, ...stats(program), isNew: unsaved.includes(program), isDraft: data.drafts.some(d => d.id === program.id) }))
+    .sort((a, b) => sort.value === 'name' ? a.program.name.localeCompare(b.program.name)
+      : sort.value === 'minutes' ? a.minutes - b.minutes : a.program.difficulty - b.program.difficulty)
+})
+function add(source) {
+  const program = toProgram(source)
+  data.drafts.push(program)
+  emit('edit', program.id)
+}
+const create = () => add({ name: 'Nouveau programme', type: newType.value, steps: [programTypes[newType.value].newStep()] })
+function useTemplate({ target }) {
+  if (target.value) add({ name: target.value, ...templates[target.value] })
+}
 async function attempt(action) {
   error.value = ''
   try {
@@ -24,44 +38,42 @@ async function attempt(action) {
   } catch (e) { error.value = e.message }
 }
 watch(user, () => attempt(), { immediate: true })
-async function remove(program) {
-  if (!confirm(`Supprimer « ${program.name} » ?`)) return
-  if (published.value.includes(program.id)) {
-    await attempt(() => unpublish(program.id))
-    if (error.value) return
-  }
-  data.programs.splice(data.programs.indexOf(program), 1)
+async function remove({ id, name }) {
+  if (!confirm(`Supprimer « ${name} » ?`)) return
+  if (published.value.includes(id)) await attempt(() => unpublish(id))
+  if (error.value) return
+  data.programs = data.programs.filter(p => p.id !== id)
+  discard(data, id)
 }
+const share = program => attempt(async () => { await publish(program); notify('Programme partagé') })
 </script>
 
 <template>
   <div class="row">
     <select v-model="newType" aria-label="Discipline"><option v-for="(t, k) in programTypes" :key="k" :value="k">{{ t.label }}</option></select>
     <button class="primary" @click="create">Créer</button>
+    <select aria-label="Partir d’un modèle" @change="useTemplate"><option value="">Partir d’un modèle…</option><option v-for="(_, name) in templates" :key="name">{{ name }}</option></select>
   </div>
   <div class="row">
     <input v-model="search" placeholder="Rechercher" aria-label="Rechercher">
-    <select v-model="type" aria-label="Filtrer"><option value="">Tous</option><option v-for="(t, k) in programTypes" :key="k" :value="k">{{ t.label }}</option></select>
+    <select v-model="type" aria-label="Discipline"><option value="">Toutes</option><option v-for="(t, k) in programTypes" :key="k" :value="k">{{ t.label }}</option></select>
+    <select v-model="goal" aria-label="Objectif"><option value="">Tous objectifs</option><option v-for="g in goals" :key="g">{{ g }}</option></select>
     <select v-model="sort" aria-label="Trier"><option value="name">Nom</option><option value="minutes">Durée</option><option value="difficulty">Difficulté</option></select>
   </div>
   <p role="alert">{{ error }}</p>
+  <p v-if="!cards.length">Aucun programme ici. Créez-en un, partez d’un modèle ou changez les filtres.</p>
   <div class="grid">
-    <article v-for="c in cards" :key="c.id" class="card">
-      <h3>{{ c.name }}</h3>
-      <p>{{ programTypes[c.type].label }}, {{ c.minutes }} min, difficulté {{ c.difficulty }}/5, {{ c.equipment ? 'avec' : 'sans' }} équipement</p>
-      <p v-if="c.speed">Vitesse min/moy/max : {{ c.speed }} km/h<br>Pente min/moy/max : {{ c.incline }} %</p>
-      <p v-if="c.load">Charge max : {{ c.load }} kg</p>
-      <details v-if="c.type === 'treadmill'" @toggle="openPreview = $event.target.open ? c.id : null">
-        <summary>Aperçu des courbes</summary>
-        <SessionStats v-if="openPreview === c.id" v-bind="plannedTrack(toSegments(c.program))" />
-      </details>
-      <button class="primary" @click="emit('play', c.id)">Lancer</button>
-      <button @click="emit('edit', c.id)">Modifier</button>
-      <button @click="add(toProgram({ ...c.program, name: c.name + ' (copie)' }))">Dupliquer</button>
+    <article v-for="c in cards" :key="c.program.id" class="card mine">
+      <small>{{ c.isNew ? '● Brouillon' : c.isDraft ? '● Modifications non enregistrées' : 'Mon programme' }}</small>
+      <h3>{{ c.program.name }}</h3>
+      <ProgramDetails :program="c.program" />
+      <button v-if="!c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
+      <button @click="emit('edit', c.program.id)">Modifier</button>
+      <button @click="add({ ...c.program, name: c.program.name + ' (copie)' })">Dupliquer</button>
       <button @click="remove(c.program)">Supprimer</button>
-      <template v-if="user">
-        <button @click="attempt(() => publish(c.program))">{{ published.includes(c.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
-        <button v-if="published.includes(c.id)" @click="attempt(() => unpublish(c.id))">Ne plus partager</button>
+      <template v-if="user && !c.isNew">
+        <button @click="share(c.program)">{{ published.includes(c.program.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
+        <button v-if="published.includes(c.program.id)" @click="attempt(() => unpublish(c.program.id))">Ne plus partager</button>
       </template>
     </article>
   </div>

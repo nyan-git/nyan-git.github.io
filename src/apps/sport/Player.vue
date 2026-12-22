@@ -3,10 +3,13 @@ import { computed, onUnmounted, ref } from 'vue'
 import * as treadmill from './treadmill'
 import { toSegments } from './programTypes'
 import { addSession } from './store'
+import SessionSummary from './SessionSummary.vue'
+import { data } from './store'
 import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
-defineEmits(['close'])
+const emit = defineEmits(['close'])
+const finished = ref(null)
 const segments = toSegments(props.program)
 const isTreadmill = props.program.type === 'treadmill'
 
@@ -25,6 +28,14 @@ function saveSession() {
   saved = true
   addSession({ name: props.program.name, minutes: Math.round(elapsed / 60) },
     isTreadmill ? { track, duration: Math.round(elapsed) } : {})
+  finished.value = data.sessions[0].id
+}
+// Arrêt volontaire : récapitulatif si la séance a été enregistrée, sinon retour.
+function finish() {
+  running.value = false
+  drive(treadmill.stop)
+  saveSession()
+  if (!finished.value) emit('close')
 }
 function onSpeed(speed) {
   measured = speed
@@ -95,7 +106,9 @@ const clock = computed(() => {
 </script>
 
 <template>
-  <button @click="$emit('close')">Quitter la séance</button>
+  <SessionSummary v-if="finished" :id="finished" :steps="index + 1" :total="segments.length" @close="$emit('close')" />
+  <template v-else>
+  <button :disabled="busy" @click="finish">Terminer la séance</button>
   <h2>{{ program.name }}</h2>
   <button v-if="isTreadmill && !connected" :disabled="busy || running" @click="connect">Connecter le tapis (facultatif)</button>
   <div class="card">
@@ -109,4 +122,5 @@ const clock = computed(() => {
     <button v-else @click="pause">Pause</button>
     <button :disabled="busy" @click="next">Étape suivante</button>
   </div>
+  </template>
 </template>

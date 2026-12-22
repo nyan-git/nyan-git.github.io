@@ -22,6 +22,8 @@ const exercises = label => ({
   ]).flat())
 })
 
+export const goals = ['Endurance', 'Perte de poids', 'Force', 'Souplesse', 'Reprise']
+
 export const programTypes = {
   treadmill,
   calisthenics: exercises('Poids du corps'),
@@ -36,7 +38,7 @@ export const toSegments = ({ type, blocks }) => programTypes[type].toSegments(
   blocks.flatMap(b => Array.from({ length: b.rounds }, () => b.steps).flat()))
 
 // Valide un programme importé ou d’une ancienne version (liste d’étapes sans bloc).
-export function toProgram({ name, type = 'treadmill', steps, blocks, difficulty = 3, equipment = false }) {
+export function toProgram({ name, type = 'treadmill', steps, blocks, difficulty = 3, equipment = false, goal = '' }) {
   const definition = programTypes[type]
   const source = blocks ?? [{ rounds: 1, steps }]
   if (!definition || !name || !source.every(b => b.steps?.length)) throw new Error('Programme invalide')
@@ -46,6 +48,7 @@ export function toProgram({ name, type = 'treadmill', steps, blocks, difficulty 
   })
   return {
     id: crypto.randomUUID(), name: String(name), type, difficulty: Number(difficulty), equipment: Boolean(equipment),
+    goal: goals.includes(goal) ? goal : '',
     blocks: source.map(b => ({ rounds: Number(b.rounds) || 1, steps: b.steps.map(toStep) }))
   }
 }

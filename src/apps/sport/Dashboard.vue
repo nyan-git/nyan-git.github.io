@@ -1,40 +1,35 @@
 <script setup>
-import { computed } from 'vue'
-import { data, today, undo } from './store'
-import WeightCard from './WeightCard.vue'
+import { ref } from 'vue'
+import { undo } from './store'
+import WeekCard from './WeekCard.vue'
+import GoalsCard from './GoalsCard.vue'
 import Evolution from './Evolution.vue'
+import WeightCard from './WeightCard.vue'
 import SessionsCard from './SessionsCard.vue'
-const monday = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toLocaleDateString('sv') }
-const periods = computed(() => [
-  { key: 'week', label: 'Cette semaine', from: monday() },
-  { key: 'month', label: 'Ce mois', from: today().slice(0, 8) + '01' }
-].map(p => ({ ...p, done: data.sessions.filter(s => s.date >= p.from).length })))
-const week = computed(() => Array.from({ length: 7 }, (_, i) => {
-  const d = new Date(monday() + 'T12:00'); d.setDate(d.getDate() + i)
-  const date = d.toLocaleDateString('sv')
-  return { date, day: d.toLocaleDateString('fr', { weekday: 'short' }), number: d.getDate(), sessions: data.sessions.filter(x => x.date === date) }
-}))
-const ring = p => ({ '--done': Math.min(100, p.done / (data.goals[p.key] || 1) * 100) + '%' })
+
+const widgets = { week: WeekCard, goals: GoalsCard, weight: WeightCard, sessions: SessionsCard, evolution: Evolution }
+// La disposition est propre à chaque appareil.
+const KEY = 'homestation.widgets'
+const saved = (localStorage.getItem(KEY) ?? '').split(',').filter(k => k in widgets)
+const order = ref([...new Set([...saved, ...Object.keys(widgets)])])
+const editing = ref(false)
+function move(index, step) {
+  const [key] = order.value.splice(index, 1)
+  order.value.splice(index + step, 0, key)
+  localStorage.setItem(KEY, order.value.join())
+}
 </script>
 
 <template>
-  <section class="card">
-    <h3>La semaine en un coup d’œil</h3>
-    <div class="week">
-      <div v-for="d in week" :key="d.date" :class="{ today: d.date === today() }">
-        <small>{{ d.day }}</small><b>{{ d.number }}</b>
-        <span v-for="(x, i) in d.sessions" :key="i" class="chip" :title="x.name">{{ x.name }}</span>
+  <button class="link" @click="editing = !editing">{{ editing ? 'Terminer' : 'Réorganiser' }}</button>
+  <TransitionGroup tag="div" class="columns" name="page">
+    <div v-for="(key, i) in order" :key="key">
+      <div v-if="editing">
+        <button :disabled="i === 0" @click="move(i, -1)">↑ Monter</button>
+        <button :disabled="i === order.length - 1" @click="move(i, 1)">↓ Descendre</button>
       </div>
+      <component :is="widgets[key]" />
     </div>
-  </section>
-  <div class="grid">
-    <section v-for="p in periods" :key="p.key" class="card goal">
-      <h3>{{ p.label }}</h3>
-      <div class="ring" :style="ring(p)"><b>{{ p.done }}/{{ data.goals[p.key] }}</b></div>
-      <label>Objectif <input v-model.number="data.goals[p.key]" type="number" min="1"></label>
-    </section>
-  </div>
-  <Evolution />
-  <div class="columns"><WeightCard /><SessionsCard /></div>
+  </TransitionGroup>
   <div v-if="undo" class="toast" role="status">Élément supprimé <button @click="undo()">Annuler</button></div>
 </template>
