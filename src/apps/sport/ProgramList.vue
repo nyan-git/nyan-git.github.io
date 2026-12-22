@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { user } from '../../shared/supabase'
+import { myPublished, publish, unpublish } from './community'
 import { programTypes, stats, toProgram } from './programTypes'
 import { data } from './store'
 const emit = defineEmits(['play', 'edit'])
@@ -10,8 +12,22 @@ const cards = computed(() => data.programs
   .sort((a, b) => sort.value === 'name' ? a.name.localeCompare(b.name) : a[sort.value] - b[sort.value]))
 function add(program) { data.programs.push(program); emit('edit', program.id) }
 const create = () => add(toProgram({ name: 'Nouveau programme', type: newType.value, steps: [programTypes[newType.value].newStep()] }))
-function remove(program) {
-  if (confirm(`Supprimer « ${program.name} » ?`)) data.programs.splice(data.programs.indexOf(program), 1)
+const published = ref([]), error = ref('')
+async function attempt(action) {
+  error.value = ''
+  try {
+    await action?.()
+    published.value = user.value ? await myPublished() : []
+  } catch (e) { error.value = e.message }
+}
+watch(user, () => attempt(), { immediate: true })
+async function remove(program) {
+  if (!confirm(`Supprimer « ${program.name} » ?`)) return
+  if (published.value.includes(program.id)) {
+    await attempt(() => unpublish(program.id))
+    if (error.value) return
+  }
+  data.programs.splice(data.programs.indexOf(program), 1)
 }
 </script>
 
@@ -25,6 +41,7 @@ function remove(program) {
     <select v-model="type" aria-label="Filtrer"><option value="">Tous</option><option v-for="(t, k) in programTypes" :key="k" :value="k">{{ t.label }}</option></select>
     <select v-model="sort" aria-label="Trier"><option value="name">Nom</option><option value="minutes">Durée</option><option value="difficulty">Difficulté</option></select>
   </div>
+  <p role="alert">{{ error }}</p>
   <div class="grid">
     <article v-for="c in cards" :key="c.id" class="card">
       <h3>{{ c.name }}</h3>
@@ -35,6 +52,10 @@ function remove(program) {
       <button @click="emit('edit', c.id)">Modifier</button>
       <button @click="add(toProgram({ ...c.program, name: c.name + ' (copie)' }))">Dupliquer</button>
       <button @click="remove(c.program)">Supprimer</button>
+      <template v-if="user">
+        <button @click="attempt(() => publish(c.program))">{{ published.includes(c.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
+        <button v-if="published.includes(c.id)" @click="attempt(() => unpublish(c.id))">Ne plus partager</button>
+      </template>
     </article>
   </div>
 </template>

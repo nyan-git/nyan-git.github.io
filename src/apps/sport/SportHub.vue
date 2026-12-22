@@ -7,6 +7,8 @@ import Dashboard from './Dashboard.vue'
 import ProgramList from './ProgramList.vue'
 import ProgramEditor from './ProgramEditor.vue'
 import Player from './Player.vue'
+import Community from './Community.vue'
+import { user } from '../../shared/supabase'
 
 const view = ref('home'), id = ref(), error = ref('')
 const selected = computed(() => data.programs.find(p => p.id === id.value))
@@ -28,12 +30,14 @@ async function importFile({ target }) {
   <div class="layout">
     <nav class="side">
       <button :class="{ active: view === 'home' }" @click="view = 'home'">◫ Tableau de bord</button>
-      <button :class="{ active: view !== 'home' }" @click="view = 'list'">☰ Programmes</button>
+      <button :class="{ active: view === 'list' || view === 'edit' }" @click="view = 'list'">☰ Mes programmes</button>
+      <button v-if="user" :class="{ active: view === 'community' }" @click="view = 'community'">◎ Communauté</button>
     </nav>
     <Transition name="page" mode="out-in">
       <main :key="view">
         <Player v-if="view === 'play'" :program="selected" @close="view = 'list'" />
         <ProgramList v-else-if="view === 'list'" @play="open('play', $event)" @edit="open('edit', $event)" />
+        <Community v-else-if="view === 'community'" />
         <ProgramEditor v-else-if="view === 'edit'" :program="selected" />
         <template v-else>
           <Dashboard />
