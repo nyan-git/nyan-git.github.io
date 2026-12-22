@@ -1,8 +1,9 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import ProgramBars from './ProgramBars.vue'
 import { distanceAt, summarize } from './domain/session'
 
-const props = defineProps({ track: Array, duration: Number })
+const props = defineProps({ track: Array, duration: Number, segments: Array })
 const curves = [
   { key: 'speed', label: 'Vitesse', color: 'var(--go)', unit: 'km/h' },
   { key: 'incline', label: 'Pente', color: 'var(--accent)', unit: '%' },
@@ -25,13 +26,18 @@ const lines = computed(() => {
   })
 })
 const clock = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
-const number = n => n.toFixed(1)
+const number = n => n.toLocaleString('fr', { maximumFractionDigits: 1 })
 </script>
 
 <template>
-  <p>Durée {{ clock(duration) }} · {{ summary.distance.toFixed(2) }} km<br>
-    Vitesse moy. {{ number(summary.speed.average) }} / max {{ number(summary.speed.max) }} km/h<br>
-    Pente moy. {{ number(summary.incline.average) }} / max {{ number(summary.incline.max) }} %</p>
+  <div class="figures">
+    <div>Durée<b>{{ clock(duration) }}</b></div>
+    <div>Distance<b>{{ number(summary.distance) }} km</b></div>
+    <div>Vitesse moy. / max<b>{{ number(summary.speed.average) }} / {{ number(summary.speed.max) }} km/h</b></div>
+    <div>Pente moy. / max<b>{{ number(summary.incline.average) }} / {{ number(summary.incline.max) }} %</b></div>
+  </div>
+  <ProgramBars v-if="segments" :segments="segments" style="--h:220px" />
+  <template v-else>
   <label v-for="c in curves" :key="c.key" :style="{ color: c.color }"><input v-model="visible[c.key]" type="checkbox"> {{ c.label }} </label>
   <svg viewBox="0 0 300 100" role="img" aria-label="Courbes de la séance">
     <polyline v-for="l in lines" :key="l.key" :points="l.points" :stroke="l.color" fill="none" stroke-width="2" />
@@ -39,10 +45,9 @@ const number = n => n.toFixed(1)
   </svg>
   <input v-model.number="cursor" type="range" min="0" :max="duration - 1" aria-label="Parcourir la séance">
   <p>{{ clock(cursor) }} : <span v-for="c in curves" :key="c.key">{{ number(at(cursor)[c.key]) }} {{ c.unit }} · </span></p>
-  <details>
-    <summary>Temps par zone</summary>
-    <div v-for="z in [...summary.speedZones, ...summary.inclineZones]" :key="z.label">
-      {{ z.label }} : {{ clock(z.seconds) }} <progress :value="z.seconds" :max="duration" />
-    </div>
-  </details>
+  </template>
+  <h3>Temps par zone</h3>
+    <div v-for="z in [...summary.speedZones, ...summary.inclineZones].filter(z => z.seconds)" :key="z.label" class="zone">
+    <span>{{ z.label }}</span><progress :value="z.seconds" :max="duration" /><b>{{ clock(z.seconds) }}</b>
+  </div>
 </template>

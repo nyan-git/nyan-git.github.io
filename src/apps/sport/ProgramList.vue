@@ -7,11 +7,12 @@ import { discard } from './domain/drafts'
 import { templates } from './domain/templates'
 import { goals, programTypes, stats, toProgram } from './programTypes'
 import { data } from './store'
-import ProgramDetails from './ProgramDetails.vue'
+import ProgramBars from './ProgramBars.vue'
+import { toSegments } from './programTypes'
 
 const emit = defineEmits(['play', 'edit'])
 const search = ref(''), type = ref(''), goal = ref(''), sort = ref('name'), newType = ref('treadmill')
-const published = ref([]), error = ref('')
+const more = ref(null), published = ref([]), error = ref('')
 
 const cards = computed(() => {
   const unsaved = data.drafts.filter(d => !data.programs.some(p => p.id === d.id))
@@ -49,10 +50,13 @@ const share = program => attempt(async () => { await publish(program); notify('P
 </script>
 
 <template>
-  <div class="row">
+  <div class="head">
+    <h1>Mes programmes</h1>
+    <div class="head">
     <select v-model="newType" aria-label="Discipline"><option v-for="(t, k) in programTypes" :key="k" :value="k">{{ t.label }}</option></select>
     <button class="primary" @click="create">Créer</button>
     <select aria-label="Partir d’un modèle" @change="useTemplate"><option value="">Partir d’un modèle…</option><option v-for="(_, name) in templates" :key="name">{{ name }}</option></select>
+    </div>
   </div>
   <div class="row">
     <input v-model="search" placeholder="Rechercher" aria-label="Rechercher">
@@ -63,18 +67,26 @@ const share = program => attempt(async () => { await publish(program); notify('P
   <p role="alert">{{ error }}</p>
   <p v-if="!cards.length">Aucun programme ici. Créez-en un, partez d’un modèle ou changez les filtres.</p>
   <div class="grid">
-    <article v-for="c in cards" :key="c.program.id" class="card mine">
-      <small>{{ c.isNew ? '● Brouillon' : c.isDraft ? '● Modifications non enregistrées' : 'Mon programme' }}</small>
-      <h3>{{ c.program.name }}</h3>
-      <ProgramDetails :program="c.program" />
-      <button v-if="!c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
-      <button @click="emit('edit', c.program.id)">Modifier</button>
-      <button @click="add({ ...c.program, name: c.program.name + ' (copie)' })">Dupliquer</button>
-      <button @click="remove(c.program)">Supprimer</button>
-      <template v-if="user && !c.isNew">
-        <button @click="share(c.program)">{{ published.includes(c.program.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
-        <button v-if="published.includes(c.program.id)" @click="attempt(() => unpublish(c.program.id))">Ne plus partager</button>
-      </template>
+    <article v-for="(c, i) in cards" :key="c.program.id" class="card" :style="i === 0 && { gridColumn: '1 / -1' }">
+      <div class="head">
+        <div>
+          <component :is="i === 0 ? 'h1' : 'h3'">{{ c.program.name }}</component>
+          <span class="muted">{{ programTypes[c.program.type].label }} · {{ c.minutes }} min · difficulté {{ c.program.difficulty }}/5{{ c.program.goal && ` · ${c.program.goal}` }}{{ published.includes(c.program.id) ? ' · partagé' : '' }}{{ c.isDraft ? ' · ● brouillon' : '' }}</span>
+        </div>
+        <button v-if="i === 0 && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
+      </div>
+      <ProgramBars v-if="i === 0" :segments="toSegments(c.program)" style="--h:220px" />
+      <div class="head" style="justify-content:start">
+        <button v-if="i && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
+        <button @click="emit('edit', c.program.id)">Modifier</button>
+        <button v-if="i" @click="more = more === c.program.id ? null : c.program.id">Plus</button>
+        <template v-if="!i || more === c.program.id">
+          <button @click="add({ ...c.program, name: c.program.name + ' (copie)' })">Dupliquer</button>
+          <button v-if="user && !c.isNew" @click="share(c.program)">{{ published.includes(c.program.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
+          <button v-if="published.includes(c.program.id)" @click="attempt(() => unpublish(c.program.id))">Ne plus partager</button>
+          <button @click="remove(c.program)">Supprimer</button>
+        </template>
+      </div>
     </article>
   </div>
 </template>

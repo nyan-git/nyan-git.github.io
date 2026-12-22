@@ -8,8 +8,10 @@ import ProgramList from './ProgramList.vue'
 import DraftEditor from './DraftEditor.vue'
 import Player from './Player.vue'
 import Community from './Community.vue'
+import AccountMenu from '../../shared/AccountMenu.vue'
 import { user } from '../../shared/supabase'
 
+defineEmits(['home'])
 const view = ref('home'), error = ref('')
 const editedId = ref(), playing = ref(), origin = ref('list')
 function edit(id) { editedId.value = id; view.value = 'edit' }
@@ -30,14 +32,16 @@ async function importFile({ target }) {
 </script>
 
 <template>
-  <div class="cover" />
-  <h1>Hub santé</h1>
-  <div class="layout">
-    <nav class="side">
-      <button :class="{ active: view === 'home' }" @click="view = 'home'">◫ Tableau de bord</button>
-      <button :class="{ active: view === 'list' || view === 'edit' }" @click="view = 'list'">☰ Mes programmes</button>
-      <button v-if="user" :class="{ active: view === 'community' }" @click="view = 'community'">◎ Communauté</button>
-    </nav>
+  <div>
+    <header class="topbar">
+      <button class="link big-brand" title="Retour à Home Station" @click="$emit('home')">Hub Santé</button>
+      <nav class="tabs">
+        <button :class="{ active: view === 'home' }" @click="view = 'home'">Tableau de bord</button>
+        <button :class="{ active: view === 'list' || view === 'edit' }" @click="view = 'list'">Mes programmes</button>
+        <button v-if="user" :class="{ active: view === 'community' }" @click="view = 'community'">Communauté</button>
+      </nav>
+      <AccountMenu />
+    </header>
     <Transition name="page" mode="out-in">
       <main :key="view">
         <Player v-if="view === 'play'" :program="playing" @close="view = origin" />
@@ -46,9 +50,9 @@ async function importFile({ target }) {
         <DraftEditor v-else-if="view === 'edit'" :id="editedId" @close="view = 'list'" />
         <template v-else>
           <Dashboard />
-          <div class="row">
+          <div class="head" style="justify-content:start">
             <button @click="downloadJson(data, 'sport.json')">Exporter une copie</button>
-            <label>Importer <input type="file" accept=".json" @change="importFile"></label>
+            <label class="pill">Importer un fichier<input type="file" accept=".json" hidden @change="importFile"></label>
           </div>
         </template>
         <p role="alert">{{ error }}</p>

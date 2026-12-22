@@ -1,13 +1,12 @@
 <script setup>
 import { ref } from 'vue'
 import { undo } from './store'
-import WeekCard from './WeekCard.vue'
-import GoalsCard from './GoalsCard.vue'
+import WeekHero from './WeekHero.vue'
 import Evolution from './Evolution.vue'
 import WeightCard from './WeightCard.vue'
 import SessionsCard from './SessionsCard.vue'
 
-const widgets = { week: WeekCard, goals: GoalsCard, weight: WeightCard, sessions: SessionsCard, evolution: Evolution }
+const widgets = { weight: WeightCard, sessions: SessionsCard, evolution: Evolution }
 // La disposition est propre à chaque appareil.
 const KEY = 'homestation.widgets'
 const saved = (localStorage.getItem(KEY) ?? '').split(',').filter(k => k in widgets)
@@ -21,9 +20,10 @@ function move(index, step) {
 </script>
 
 <template>
+  <WeekHero />
   <button class="link" @click="editing = !editing">{{ editing ? 'Terminer' : 'Réorganiser' }}</button>
   <TransitionGroup tag="div" class="columns" name="page">
-    <div v-for="(key, i) in order" :key="key">
+    <div v-for="(key, i) in order" :key="key" :class="{ wide: key === 'evolution' }">
       <div v-if="editing">
         <button :disabled="i === 0" @click="move(i, -1)">↑ Monter</button>
         <button :disabled="i === order.length - 1" @click="move(i, 1)">↓ Descendre</button>
