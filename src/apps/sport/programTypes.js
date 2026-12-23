@@ -49,7 +49,7 @@ export function toProgram({ name, type = 'treadmill', steps, blocks, difficulty 
   return {
     id: crypto.randomUUID(), name: String(name), type, difficulty: Number(difficulty), equipment: Boolean(equipment),
     goal: goals.includes(goal) ? goal : '',
-    blocks: source.map(b => ({ rounds: Number(b.rounds) || 1, steps: b.steps.map(toStep) }))
+    blocks: source.map(b => ({ rounds: Math.min(30, Math.max(1, Math.round(b.rounds) || 1)), steps: b.steps.map(toStep) }))
   }
 }
 
@@ -65,5 +65,6 @@ export function stats(program) {
     return `${Math.min(...values)} / ${average.toFixed(1)} / ${Math.max(...values)}`
   }
   const load = Math.max(0, ...program.blocks.flatMap(b => b.steps.map(s => s.load ?? 0)))
-  return { minutes, load, ...(program.type === 'treadmill' && { speed: range('speed'), incline: range('incline') }) }
+  const distance = segments.reduce((t, s) => t + (s.target ? s.target.speed * s.seconds / 3600 : 0), 0)
+  return { minutes, load, distance, ...(program.type === 'treadmill' && { speed: range('speed'), incline: range('incline') }) }
 }

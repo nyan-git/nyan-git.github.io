@@ -20,10 +20,10 @@ const addBlock = () => props.program.blocks.push({ rounds: 3, steps: [type.value
 
 <template>
   <input v-model.lazy="program.name" aria-label="Nom du programme">
-  <div class="row">
+  <div class="fields">
     <label>Objectif <select v-model="program.goal"><option value="">Non précisé</option><option v-for="g in goals" :key="g">{{ g }}</option></select></label>
-    <label>Difficulté (1 à 5) <input v-model.number="program.difficulty" type="number" min="1" max="5"></label>
-    <label><input v-model="program.equipment" type="checkbox"> Avec équipement</label>
+    <label>Difficulté /5 <input v-model.number="program.difficulty" type="number" min="1" max="5"></label>
+    <label>Équipement <span class="pill"><input v-model="program.equipment" type="checkbox">&nbsp;Avec</span></label>
   </div>
   <div v-for="(block, b) in program.blocks" :key="b" class="card block">
     <label>Tours du circuit <input v-model.number="block.rounds" type="number" min="1" max="30"></label>

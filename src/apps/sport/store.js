@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { load } from '../../shared/storage'
 import { useStore } from '../../shared/sync'
-import { toProgram } from './programTypes'
+import { stats, toProgram, toSegments } from './programTypes'
+import { plannedTrack } from './domain/session'
 
 // Union sans perte : en cas de conflit, la version de cet appareil l’emporte.
 const union = (local, remote, key) => [...new Map([...remote, ...local].map(x => [key(x), x])).values()]
@@ -45,4 +46,11 @@ export function removeEntry(list, entry) {
     if (list === 'sessions') data[list].reverse()
     undo.value = null
   }
+}
+
+// Note un programme comme fait aujourd’hui : durée et distance sont calculées.
+export function logProgram(program) {
+  const copy = JSON.parse(JSON.stringify(program))
+  addSession({ name: program.name, minutes: stats(program).minutes },
+    { program: copy, ...(program.type === 'treadmill' && plannedTrack(toSegments(program))) })
 }

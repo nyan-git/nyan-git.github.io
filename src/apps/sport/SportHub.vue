@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { downloadJson } from '../../shared/storage'
 import { toProgram } from './programTypes'
 import { data } from './store'
+import { decodeProgram } from './domain/link'
 import Dashboard from './Dashboard.vue'
 import ProgramList from './ProgramList.vue'
 import DraftEditor from './DraftEditor.vue'
@@ -40,6 +41,21 @@ function closePlayer() {
 const edit = id => go({ view: 'edit', id })
 const play = program => go({ view: 'play', program })
 
+function readLink() {
+  try { return toProgram(decodeProgram(location.hash)) } catch { return null }
+}
+const shared = ref(readLink())
+function useShared(action) {
+  const program = shared.value
+  shared.value = null
+  history.replaceState(null, '', location.pathname)
+  if (action === 'play') play(program)
+  if (action === 'add') {
+    data.drafts.push(program)
+    edit(program.id)
+  }
+}
+
 async function importFile({ target }) {
   try {
     const file = JSON.parse(await target.files[0].text())
@@ -54,7 +70,7 @@ async function importFile({ target }) {
 <template>
   <div>
     <header class="topbar">
-      <button class="link big-brand" title="Retour à Home Station" @click="leave(() => emit('home'))">Hub Santé</button>
+      <button class="link big-brand" title="Retour à Home Station" @click="leave(() => emit('home'))"><img :src="`./icon-192.png`" alt="" class="logo">Hub Santé</button>
       <nav class="tabs">
         <button :class="{ active: view === 'home' }" @click="go({ view: 'home' })">Tableau de bord</button>
         <button :class="{ active: view === 'list' || view === 'edit' }" @click="go({ view: 'list' })">Mes programmes</button>
@@ -63,6 +79,15 @@ async function importFile({ target }) {
       <AccountMenu />
     </header>
     <button v-if="view !== 'play'" class="link" @click="back">← {{ trail.length > 1 ? 'Retour' : 'Home Station' }}</button>
+    <div v-if="shared" class="card">
+      <small>Programme partagé avec vous</small>
+      <h2>{{ shared.name }}</h2>
+      <div class="actions">
+        <button class="primary" @click="useShared('play')">Lancer</button>
+        <button @click="useShared('add')">Ajouter à ma collection</button>
+        <button @click="useShared()">Ignorer</button>
+      </div>
+    </div>
     <Transition name="page" mode="out-in">
       <main :key="view">
         <Player v-if="view === 'play'" ref="player" :program="page.program" @close="closePlayer" @stay="pending = null" />

@@ -24,11 +24,13 @@ function abandon() {
 </script>
 
 <template>
-  <div class="card row">
+  <div class="card">
     <b role="status">{{ isDraft ? '● Brouillon, non enregistré' : '✓ Enregistré' }}</b>
-    <button class="primary" :disabled="!isDraft" @click="save">Enregistrer</button>
-    <button :disabled="!isDraft" @click="abandon">Abandonner</button>
-    <button @click="emit('close')">Fermer</button>
+    <div class="actions">
+      <button class="primary" :disabled="!isDraft" @click="save">Enregistrer</button>
+      <button :disabled="!isDraft" @click="abandon">Abandonner</button>
+      <button @click="emit('close')">Fermer</button>
+    </div>
   </div>
   <ProgramEditor :program="program" />
 </template>

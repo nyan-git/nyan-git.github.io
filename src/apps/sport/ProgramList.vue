@@ -6,13 +6,14 @@ import { myPublished, publish, unpublish } from './community'
 import { discard } from './domain/drafts'
 import { templates } from './domain/templates'
 import { goals, programTypes, stats, toProgram } from './programTypes'
-import { data } from './store'
+import { data, logProgram } from './store'
+import ShareQr from './ShareQr.vue'
 import ProgramBars from './ProgramBars.vue'
 import { toSegments } from './programTypes'
 
 const emit = defineEmits(['play', 'edit'])
 const search = ref(''), type = ref(''), goal = ref(''), sort = ref('name'), newType = ref('treadmill')
-const more = ref(null), published = ref([]), error = ref('')
+const qr = ref(null), more = ref(null), published = ref([]), error = ref('')
 
 const cards = computed(() => {
   const unsaved = data.drafts.filter(d => !data.programs.some(p => p.id === d.id))
@@ -39,6 +40,7 @@ async function attempt(action) {
   } catch (e) { error.value = e.message }
 }
 watch(user, () => attempt(), { immediate: true })
+const done = program => { logProgram(program); notify('Ajouté à vos séances du jour') }
 async function remove({ id, name }) {
   if (!confirm(`Supprimer « ${name} » ?`)) return
   if (published.value.includes(id)) await attempt(() => unpublish(id))
@@ -71,22 +73,25 @@ const share = program => attempt(async () => { await publish(program); notify('P
       <div class="head">
         <div>
           <component :is="i === 0 ? 'h1' : 'h3'">{{ c.program.name }}</component>
-          <span class="muted">{{ programTypes[c.program.type].label }} · {{ c.minutes }} min · difficulté {{ c.program.difficulty }}/5{{ c.program.goal && ` · ${c.program.goal}` }}{{ published.includes(c.program.id) ? ' · partagé' : '' }}{{ c.isDraft ? ' · ● brouillon' : '' }}</span>
+          <span class="muted">{{ programTypes[c.program.type].label }} · {{ c.minutes }} min{{ c.distance ? ` · ${c.distance.toFixed(2)} km` : '' }} · difficulté {{ c.program.difficulty }}/5{{ c.program.goal && ` · ${c.program.goal}` }}{{ published.includes(c.program.id) ? ' · partagé' : '' }}{{ c.isDraft ? ' · ● brouillon' : '' }}</span>
         </div>
         <button v-if="i === 0 && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
       </div>
       <ProgramBars v-if="i === 0" :segments="toSegments(c.program)" style="--h:220px" />
       <div class="actions">
         <button v-if="i && !c.isNew" class="primary" @click="emit('play', c.program)">Lancer</button>
+        <button v-if="!c.isNew" @click="done(c.program)">✓ Fait aujourd’hui</button>
         <button @click="emit('edit', c.program.id)">Modifier</button>
         <button v-if="i" @click="more = more === c.program.id ? null : c.program.id">Plus</button>
         <template v-if="!i || more === c.program.id">
           <button @click="add({ ...c.program, name: c.program.name + ' (copie)' })">Dupliquer</button>
           <button v-if="user && !c.isNew" @click="share(c.program)">{{ published.includes(c.program.id) ? 'Mettre à jour le partage' : 'Partager' }}</button>
           <button v-if="published.includes(c.program.id)" @click="attempt(() => unpublish(c.program.id))">Ne plus partager</button>
+          <button @click="qr = c.program">QR code</button>
           <button @click="remove(c.program)">Supprimer</button>
         </template>
       </div>
     </article>
   </div>
+  <ShareQr v-if="qr" :program="qr" @close="qr = null" />
 </template>

@@ -1,22 +1,24 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import * as treadmill from './treadmill'
-import { toSegments } from './programTypes'
 import { addSession } from './store'
 import SessionSummary from './SessionSummary.vue'
 import { data } from './store'
+import { addRound, canRemoveRound, removeRound, roundSegments } from './domain/circuit'
 import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
 const emit = defineEmits(['close', 'stay'])
 const asking = ref(false)
 const finished = ref(null)
-const segments = toSegments(props.program)
+const segments = ref(roundSegments(props.program))
 const isTreadmill = props.program.type === 'treadmill'
 
-const index = ref(0), remaining = ref(segments[0].seconds), running = ref(false), busy = ref(false)
+const index = ref(0), remaining = ref(segments.value[0].seconds), running = ref(false), busy = ref(false)
 const connected = ref(treadmill.isConnected()), message = ref(''), countdown = ref(0)
-const segment = computed(() => segments[index.value])
+const segment = computed(() => segments.value[index.value])
+const rounds = computed(() => new Set(segments.value.filter(s => s.block === segment.value.block).map(s => s.round)).size)
+const isCircuit = computed(() => props.program.blocks[segment.value.block].rounds > 1)
 const track = []
 let elapsed = 0, measured = null, saved = false, last, lock, moved = false, stoppedSince = 0, alive = true
 
@@ -93,7 +95,7 @@ async function play() {
 function pause() { running.value = false; drive(treadmill.pause) }
 
 function next() {
-  if (index.value === segments.length - 1) {
+  if (index.value === segments.value.length - 1) {
     running.value = false
     saveSession(true)
     return drive(treadmill.stop)
@@ -117,6 +119,7 @@ const timer = setInterval(() => {
 }, 250)
 onUnmounted(() => { saveSession(); alive = false; clearInterval(timer); lock?.release(); drive(treadmill.stop) })
 
+const duration = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
 const clock = computed(() => {
   const s = Math.max(0, Math.ceil(remaining.value))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -143,11 +146,20 @@ const clock = computed(() => {
   <div class="card">
     <p>Étape {{ index + 1 }}/{{ segments.length }} : {{ segment.label }}</p>
     <div class="clock">{{ countdown || (segment.seconds ? clock : 'À vous') }}</div>
-    <p v-if="segments[index + 1]">Ensuite : {{ segments[index + 1].label }}</p>
+  </div>
+  <div v-if="segments[index + 1]" class="card next">
+    <small>Prochaine étape</small>
+    <h3>{{ segments[index + 1].label }}</h3>
+    <span class="muted">{{ segments[index + 1].seconds ? duration(segments[index + 1].seconds) : 'Au nombre de répétitions' }}</span>
+  </div>
+  <div v-if="isCircuit" class="actions">
+    <span class="muted">Tour {{ segment.round + 1 }} sur {{ rounds }}</span>
+    <button :disabled="!canRemoveRound(segments, segment.block, index)" @click="segments = removeRound(segments, segment.block)">− Tour</button>
+    <button @click="segments = addRound(segments, segment.block)">+ Tour</button>
   </div>
   <p role="status">{{ countdown ? 'La bande va démarrer, placez-vous sur les repose-pieds.' : message }}</p>
   <div class="actions">
-    <button v-if="!running" class="primary" :disabled="busy" @click="play">{{ index || remaining !== segments[0].seconds ? 'Reprendre' : 'Démarrer' }}</button>
+    <button v-if="!running" class="primary" :disabled="busy" @click="play">{{ index || remaining !== segment.seconds ? 'Reprendre' : 'Démarrer' }}</button>
     <button v-else @click="pause">Pause</button>
     <button :disabled="busy" @click="next">{{ index === segments.length - 1 ? 'Terminer la séance' : 'Étape suivante' }}</button>
   </div>
