@@ -12,11 +12,11 @@ defineEmits(['play'])
 <template>
   <WeekHero />
   <div class="columns">
-    <Evolution class="wide" />
-    <WeightCard class="wide"/>
-    <MonthCard/>
     <SessionsCard @play="$emit('play', $event)" />
+    <MonthCard />
+    <WeightCard />
     <ReminderCard />
+    <Evolution class="wide" />
   </div>
   <div v-if="undo" class="toast" role="status">Élément supprimé <button @click="undo()">Annuler</button></div>
 </template>

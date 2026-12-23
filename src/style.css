@@ -121,3 +121,6 @@ button,input,select,.pill{border-radius:14px}
 .stepper b{font-size:1.4rem}
 .carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px}
 .player .carousel>.card{flex:0 0 min(240px,80%);scroll-snap-align:start;margin:0}
+.help code{display:block;margin:6px 0;overflow-wrap:anywhere;user-select:all}
+.player .help{text-align:left;padding-block:12px}
+.help summary{display:flex;align-items:center}
