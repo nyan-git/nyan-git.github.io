@@ -5,8 +5,11 @@ import { addSession } from './store'
 import SessionSummary from './SessionSummary.vue'
 import { data } from './store'
 import { addRound, canRemoveRound, removeRound, roundSegments } from './domain/circuit'
+import BluetoothHelp from './BluetoothHelp.vue'
 import LiveControls from './LiveControls.vue'
 import { adjustExercise, adjustTarget } from './domain/adjust'
+import { advance } from './domain/clock'
+import { startTicker } from './ticker'
 import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
@@ -62,6 +65,7 @@ function resume() {
 }
 function onSpeed(speed) {
   measured = speed
+  tick()
   if (speed > 0) { moved = true; stoppedSince = 0 }
   else if (running.value && moved) {
     stoppedSince ||= Date.now()
@@ -92,7 +96,7 @@ async function play() {
     drive(() => treadmill.setTarget(segment.value.target))
   }
   last = Date.now(); running.value = true; busy.value = false
-  lock = await navigator.wakeLock?.request('screen').catch(() => null)
+  await keepAwake()
 }
 function pause() { running.value = false; drive(treadmill.pause) }
 
@@ -121,20 +125,35 @@ function adjust(key, delta) {
     if (running.value) drive(() => treadmill.setTarget(segment.value.target))
   }, 400)
 }
-const timer = setInterval(() => {
-  const now = Date.now()
-  if (running.value) {
-    const { target } = segment.value
-    if (target) record(track, elapsed, measured ?? target.speed, target.incline)
-    elapsed += (now - last) / 1000
-  }
-  if (running.value && segment.value.seconds) {
-    remaining.value -= (now - last) / 1000
-    if (remaining.value <= 0) next()
-  }
+// Appelé par la minuterie, les mesures du tapis et le retour sur la page.
+function tick() {
+  const now = Date.now(), delta = (now - last) / 1000
   last = now
-}, 250)
-onUnmounted(() => { saveSession(); alive = false; clearInterval(timer); clearTimeout(sending); lock?.release(); drive(treadmill.stop) })
+  if (!running.value) return
+  const result = advance(segments.value, index.value, remaining.value, delta)
+  for (const span of result.spans) {
+    const { target } = segments.value[span.index]
+    if (target) record(track, elapsed, measured ?? target.speed, target.incline)
+    elapsed += span.seconds
+  }
+  const changed = result.index !== index.value
+  index.value = result.index
+  remaining.value = result.remaining
+  if (result.done) return next()
+  // Seul le réglage de l’étape atteinte est envoyé, pas ceux des étapes dépassées.
+  if (changed && segment.value.target) drive(() => treadmill.setTarget(segment.value.target))
+}
+const stopTicker = startTicker(tick)
+
+// Le verrou d’écran est perdu quand la page est masquée : il faut le redemander.
+const keepAwake = async () => { lock = await navigator.wakeLock?.request('screen').catch(() => null) }
+function onVisible() {
+  if (document.hidden) return
+  tick()
+  if (running.value) keepAwake()
+}
+document.addEventListener('visibilitychange', onVisible)
+onUnmounted(() => { saveSession(); alive = false; stopTicker(); document.removeEventListener('visibilitychange', onVisible); clearTimeout(sending); lock?.release(); drive(treadmill.stop) })
 
 const duration = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
 const clock = computed(() => {
@@ -160,6 +179,7 @@ const clock = computed(() => {
   </div>
   <h2>{{ program.name }}</h2>
   <button v-if="isTreadmill && !connected" :disabled="busy || running" @click="connect">Connecter le tapis (facultatif)</button>
+  <BluetoothHelp v-if="isTreadmill && !connected" />
   <div class="card">
     <p>Étape {{ index + 1 }}/{{ segments.length }} : {{ segment.label }}</p>
     <div class="clock">{{ countdown || (segment.seconds ? clock : 'À vous') }}</div>
