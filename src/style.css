@@ -114,3 +114,10 @@ button,input,select,.pill{border-radius:14px}
 .logo{width:32px;height:32px;border-radius:8px;margin-right:10px}
 .next h3{margin:4px 0}
 @media(max-width:759px){.card{border-radius:16px}.actions>button{white-space:normal}}
+.live{display:flex;flex-wrap:wrap;gap:16px}
+.live>div{flex:1 1 220px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stepper button{min-width:64px;font-size:1.6rem}
+.stepper b{font-size:1.4rem}
+.carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px}
+.player .carousel>.card{flex:0 0 min(240px,80%);scroll-snap-align:start;margin:0}

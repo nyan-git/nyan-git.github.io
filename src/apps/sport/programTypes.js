@@ -10,14 +10,17 @@ const treadmill = {
   }))
 }
 
+export const exerciseLabel = (s, set) =>
+  `${s.name}, série ${set + 1}/${s.sets}${s.seconds ? '' : ` : ${s.reps} reps`}${s.load ? `, ${s.load} kg` : ''}`
+
 const exercises = label => ({
   label,
   hasName: true,
   fields: [field('sets', 'Séries', 1, 20), field('reps', 'Répétitions', 0, 200), field('seconds', 'Durée (s)', 0, 3600, 5), field('rest', 'Repos (s)', 0, 600, 5), field('load', 'Charge (kg)', 0, 300, .5)],
   newStep: () => ({ name: 'Exercice', sets: 3, reps: 10, seconds: 0, rest: 60, load: 0 }),
   // Une durée à 0 signifie « au nombre de répétitions ».
-  toSegments: steps => steps.flatMap(s => Array.from({ length: s.sets }, (_, i) => [
-    { label: `${s.name}, série ${i + 1}/${s.sets}${s.seconds ? '' : ` : ${s.reps} reps`}${s.load ? `, ${s.load} kg` : ''}`, seconds: s.seconds },
+  toSegments: steps => steps.flatMap(s => Array.from({ length: s.sets }, (_, set) => [
+    { label: exerciseLabel(s, set), seconds: s.seconds, step: s, set },
     ...(s.rest ? [{ label: 'Repos', seconds: s.rest }] : [])
   ]).flat())
 })

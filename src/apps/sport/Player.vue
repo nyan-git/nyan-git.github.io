@@ -5,6 +5,8 @@ import { addSession } from './store'
 import SessionSummary from './SessionSummary.vue'
 import { data } from './store'
 import { addRound, canRemoveRound, removeRound, roundSegments } from './domain/circuit'
+import LiveControls from './LiveControls.vue'
+import { adjustExercise, adjustTarget } from './domain/adjust'
 import { record } from './domain/session'
 
 const props = defineProps({ program: Object })
@@ -104,6 +106,21 @@ function next() {
   remaining.value = segment.value.seconds
   if (running.value && segment.value.target) drive(() => treadmill.setTarget(segment.value.target))
 }
+// Plusieurs appuis rapprochés n’envoient qu’une seule commande au tapis.
+let sending
+function adjust(key, delta) {
+  if (!segment.value.target) {
+    const before = segment.value.seconds
+    segments.value = adjustExercise(props.program.type, segments.value, index.value, key, delta)
+    if (key === 'seconds') remaining.value = Math.max(1, remaining.value + segment.value.seconds - before)
+    return
+  }
+  segments.value = adjustTarget(segments.value, index.value, key, delta)
+  clearTimeout(sending)
+  sending = setTimeout(() => {
+    if (running.value) drive(() => treadmill.setTarget(segment.value.target))
+  }, 400)
+}
 const timer = setInterval(() => {
   const now = Date.now()
   if (running.value) {
@@ -117,7 +134,7 @@ const timer = setInterval(() => {
   }
   last = now
 }, 250)
-onUnmounted(() => { saveSession(); alive = false; clearInterval(timer); lock?.release(); drive(treadmill.stop) })
+onUnmounted(() => { saveSession(); alive = false; clearInterval(timer); clearTimeout(sending); lock?.release(); drive(treadmill.stop) })
 
 const duration = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
 const clock = computed(() => {
@@ -147,10 +164,16 @@ const clock = computed(() => {
     <p>Étape {{ index + 1 }}/{{ segments.length }} : {{ segment.label }}</p>
     <div class="clock">{{ countdown || (segment.seconds ? clock : 'À vous') }}</div>
   </div>
-  <div v-if="segments[index + 1]" class="card next">
-    <small>Prochaine étape</small>
-    <h3>{{ segments[index + 1].label }}</h3>
-    <span class="muted">{{ segments[index + 1].seconds ? duration(segments[index + 1].seconds) : 'Au nombre de répétitions' }}</span>
+  <LiveControls :segment="segment" @adjust="adjust" />
+  <div v-if="segments[index + 1]" class="next">
+    <small>Étapes restantes : {{ segments.length - index - 1 }}</small>
+    <div class="carousel" tabindex="0" role="list" aria-label="Étapes restantes">
+      <div v-for="(s, i) in segments.slice(index + 1)" :key="index + i" class="card" role="listitem">
+        <small>{{ i ? `Étape ${index + i + 2}` : 'Prochaine étape' }}</small>
+        <h3>{{ s.label }}</h3>
+        <span class="muted">{{ s.seconds ? duration(s.seconds) : 'Au nombre de répétitions' }}</span>
+      </div>
+    </div>
   </div>
   <div v-if="isCircuit" class="actions">
     <span class="muted">Tour {{ segment.round + 1 }} sur {{ rounds }}</span>
